@@ -1,0 +1,69 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pipecat-aniwaffle"
+version = "0.1.0"
+description = "Aniwaffle text-to-speech service for Pipecat"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Aniwaffle" }]
+keywords = ["pipecat", "aniwaffle", "waffle", "tts", "speech", "anime"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+    "loguru>=0.7.3,<0.8",
+    "pipecat-ai>=1.18.0,<2",
+    "websockets>=13.1",
+]
+
+[project.optional-dependencies]
+examples = ["pipecat-ai[deepgram,openai,runner,webrtc]>=1.18.0,<2"]
+
+[project.urls]
+Homepage = "https://aniwaffle.com"
+Documentation = "https://github.com/NaryaAI/pipecat-aniwaffle#readme"
+Repository = "https://github.com/NaryaAI/pipecat-aniwaffle"
+Issues = "https://github.com/NaryaAI/pipecat-aniwaffle/issues"
+Changelog = "https://github.com/NaryaAI/pipecat-aniwaffle/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3,<10",
+    "pytest-asyncio>=1.0,<2",
+    "ruff>=0.14,<1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pipecat_aniwaffle"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", ".env.example", "README.md", "CHANGELOG.md", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore:'audioop' is deprecated:DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["ASYNC", "B", "D", "F", "I", "RUF006", "UP"]
+ignore = ["ASYNC109", "B904", "D105"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D"]
+"examples/*" = ["D"]
