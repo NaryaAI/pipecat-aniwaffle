@@ -65,7 +65,7 @@ Pass voice and model overrides with `settings=AniwaffleTTSService.Settings(...)`
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `voice` | `builtin_voice_062` | Nagi, a built-in voice. Use a voice ID from `GET /v1/voices`. |
+| `voice` | `builtin_voice_051` | Maki, a built-in voice. Use a voice ID from `GET /v1/voices`. |
 | `model` | `waffle:0.1-preview` | Waffle Mono. A model ID from `GET /v1/models`. |
 | `language` | `None` | Guides Pipecat's sentence splitting; it is not sent to Aniwaffle. |
 

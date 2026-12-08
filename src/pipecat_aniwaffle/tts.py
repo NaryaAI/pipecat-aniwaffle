@@ -30,7 +30,7 @@ from websockets.asyncio.client import ClientConnection
 from websockets.exceptions import ConnectionClosed
 
 _DEFAULT_MODEL = "waffle:0.1-preview"  # Waffle Mono
-_DEFAULT_VOICE = "builtin_voice_062"  # Nagi
+_DEFAULT_VOICE = "builtin_voice_051"  # Maki
 
 # The PCM rates Aniwaffle streams. Another pipeline rate gets 48 kHz, resampled by Pipecat.
 _SAMPLE_RATES = (24000, 44100, 48000)

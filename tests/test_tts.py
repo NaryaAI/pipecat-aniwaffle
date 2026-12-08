@@ -328,6 +328,6 @@ async def test_settings_update_applies_to_the_next_reply():
     )
     starts = [r["start"] for r in fake.requests]
     assert [(s["voice_id"], s["model"]) for s in starts] == [
-        ("builtin_voice_062", "waffle:0.1-preview"),
+        ("builtin_voice_051", "waffle:0.1-preview"),
         ("voice_2", "waffle:0.1-flash-preview"),
     ]
