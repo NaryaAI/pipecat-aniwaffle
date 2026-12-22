@@ -10,10 +10,11 @@ voices that you direct with inline tags such as `<happy>…</happy>`,
 voice in the stereo field. See the [Aniwaffle documentation](https://aniwaffle.com/docs)
 for voices, models and tags.
 
-[Interruption demo](docs/interruption-demo.mp4) (42 s): in Pipecat's Playground
-over SmallWebRTC, a prerecorded Japanese caller on a virtual microphone
-interrupts the bot, and the reply is live Aniwaffle speech; speech recognition
-and the LLM ran locally on CPU, so the waits are longer than usual.
+[Interruption demo](docs/interruption-demo.mp4) (40 s): the
+[example](#run-the-example) below, set to Japanese, in Pipecat's Playground over
+SmallWebRTC with live Deepgram, OpenAI and Aniwaffle. A prerecorded caller on a
+virtual microphone interrupts the bot. Each reply starts 2.1 to 2.3 s after the
+caller stops speaking.
 
 ## Installation
 
