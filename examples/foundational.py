@@ -1,11 +1,11 @@
 """Run a browser voice conversation with Aniwaffle speech output.
 
-uv run examples/foundational.py, then open http://localhost:7860/client.
+Run from the repository root with server-side environment variables.
+See the README for installation and browser instructions.
 """
 
 import os
 
-from dotenv import load_dotenv
 from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.frames.frames import LLMRunFrame
@@ -24,8 +24,6 @@ from pipecat.transports.base_transport import TransportParams
 from pipecat.workers.runner import WorkerRunner
 
 from pipecat_aniwaffle import AniwaffleTTSService
-
-load_dotenv(override=True)
 
 SYSTEM_INSTRUCTION = (
     "You are a cheerful anime character in a voice conversation. Your replies are "
@@ -84,8 +82,8 @@ async def bot(runner_args: RunnerArguments):
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(
-            # Aniwaffle streams 48 kHz PCM, so no resampling is needed.
-            audio_out_sample_rate=48000,
+            # Use a rate available on all Aniwaffle plans.
+            audio_out_sample_rate=24000,
             enable_metrics=True,
             enable_usage_metrics=True,
         ),

@@ -13,10 +13,12 @@ for voices, models and tags.
 ## Installation
 
 Requires Python 3.11 or later and Pipecat 1.18 or later (below 2.0).
-Tested with Pipecat 1.18.0.
+Tested with Pipecat 1.18.0 and 1.19.0 using a local WebSocket server.
+From the root of this source checkout, install into your application's virtual
+environment. This does not require a published package.
 
 ```bash
-uv add pipecat-aniwaffle
+python -m pip install .
 ```
 
 ## Usage
@@ -33,7 +35,7 @@ from pipecat_aniwaffle import AniwaffleTTSService
 
 tts = AniwaffleTTSService(
     api_key=os.environ["ANIWAFFLE_API_KEY"],
-    settings=AniwaffleTTSService.Settings(voice="YOUR_VOICE_ID"),
+    settings=AniwaffleTTSService.Settings(voice="builtin_voice_051"),
 )
 
 # Add Aniwaffle to an existing voice pipeline.
@@ -48,7 +50,7 @@ pipeline = Pipeline(
         assistant_aggregator,
     ]
 )
-worker = PipelineWorker(pipeline, params=PipelineParams(audio_out_sample_rate=48000))
+worker = PipelineWorker(pipeline, params=PipelineParams(audio_out_sample_rate=24000))
 ```
 
 `transport`, `stt`, `llm` and the context aggregators are the other components
@@ -75,8 +77,9 @@ Pass voice and model overrides with `settings=AniwaffleTTSService.Settings(...)`
 | `waffle:0.1-flash-preview` | 1 | Waffle Mono Flash, the fastest to start speaking. |
 | `waffle:0.1-stereo-preview` | 2 | Waffle Stereo, with position tags. |
 
-Built-in voices list their `commercial_use` in `GET /v1/voices`; only voices
-marked `allowed` may be used commercially.
+Before commercial use, check both your [workspace plan](https://aniwaffle.com/pricing)
+and the [voice's commercial-use terms](https://aniwaffle.com/docs/api-voices).
+The Free plan is for personal use.
 
 Voice and model changes can be sent during a session with
 `TTSUpdateSettingsFrame`. They apply from the next reply.
@@ -84,16 +87,17 @@ Voice and model changes can be sent during a session with
 | Constructor argument | Default | Description |
 | --- | --- | --- |
 | `api_key` | required | Your Aniwaffle API key. |
-| `base_url` | `wss://aniwaffle.com` | `https://` URLs work too. `https://jp.aniwaffle.com` serves Waffle Mono Flash in Japan; check `GET /v1/models` on the host you call. |
+| `base_url` | `wss://aniwaffle.com` | The server receives your key. Use an official host. For Waffle Mono Flash in Japan, set `wss://jp.aniwaffle.com` and explicitly select Flash. |
 
 The service always aggregates text into sentences, since Aniwaffle generates a
 sentence once it has all of it.
 
 ### Sample rate
 
-Audio is 16-bit PCM. The service requests the pipeline's output sample rate
-when it is 24000, 44100 or 48000 Hz, and 48000 Hz otherwise, which Pipecat
-resamples. Set `audio_out_sample_rate=48000` for the best quality.
+The adapter requests 16-bit PCM at 24000, 44100 or 48000 Hz. For other
+pipeline rates it requests 48000 Hz, then Pipecat resamples mono audio.
+Set `audio_out_sample_rate=24000` on Free and Starter. Check your
+[plan's output rates](https://aniwaffle.com/pricing) before using a higher rate.
 
 ### Stereo
 
@@ -103,9 +107,9 @@ transport's `audio_out_channels=2`, and use a transport that plays stereo.
 
 ### Text limits
 
-All text in one request counts toward Aniwaffle's per-request limit, tags
-included: 500 characters by default during early access, or 20,000 after the
-workspace's first successful top-up. Keep replies within it.
+All sentences and tags in one reply count toward the workspace's
+[per-request text limit](https://aniwaffle.com/docs/api-reference#limits).
+Keep each reply within that limit.
 
 ## Tags
 
@@ -132,8 +136,9 @@ nested out of order, so the service cleans each sentence before sending it:
 
 - If a sentence's paired tags are unclosed or nested out of order, they are
   removed and the words are still spoken.
-- Bracket cues such as `[happy]` are removed from a sentence that also has
-  paired tags.
+- Only human sounds use square brackets. The service removes invalid control
+  cues such as `[happy]` and preserves ordinary text such as `[5 p.m.]` and `[Enter]`
+  by escaping the opening bracket.
 - Other markup, such as `<b>` or `[smiles]`, is removed.
 - Markdown emphasis, code and heading markers (`**`, `*`, `__`, backticks and a
   leading `#`) are removed, since they change the speech.
@@ -152,29 +157,46 @@ The example uses Deepgram for speech recognition, OpenAI for generating replies
 and Aniwaffle for speech output. It connects to your browser over WebRTC.
 
 ```bash
-git clone https://github.com/NaryaAI/pipecat-aniwaffle.git
-cd pipecat-aniwaffle
-uv sync --extra examples
-cp .env.example .env
+uv sync --locked --extra examples
 ```
 
-Set `ANIWAFFLE_API_KEY`, `DEEPGRAM_API_KEY` and `OPENAI_API_KEY` in `.env`, then run:
+Set `ANIWAFFLE_API_KEY`, `DEEPGRAM_API_KEY` and `OPENAI_API_KEY` in the
+server environment, then run the following command. These services may bill
+your account. For credential-free protocol checks, use the tests below.
 
 ```bash
-uv run --extra examples python examples/foundational.py --transport webrtc
+uv run --locked --extra examples python examples/foundational.py --transport webrtc
 ```
 
 Open the address printed by the runner, enable microphone access and connect.
 Speak while the assistant is talking to interrupt it. `ANIWAFFLE_VOICE_ID`
 optionally overrides the example's voice.
 
+### Optional Japanese speech recognition
+
+The example uses Deepgram's English default. To recognize Japanese in this
+cloud example, replace its `stt` assignment with the following code.
+
+```python
+from pipecat.transcriptions.language import Language
+
+stt = DeepgramSTTService(
+    api_key=os.environ["DEEPGRAM_API_KEY"],
+    settings=DeepgramSTTService.Settings(language=Language.JA),
+)
+```
+
+Also ask the LLM to answer in Japanese in `SYSTEM_INSTRUCTION`. The TTS
+language setting only guides sentence splitting. It does not change the
+[recognizer's language](https://developers.deepgram.com/docs/models-languages-overview).
+
 ## Development
 
 ```bash
-uv sync
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
+uv sync --locked
+uv run --locked pytest
+uv run --locked ruff check .
+uv run --locked ruff format --check .
 uv build
 ```
 

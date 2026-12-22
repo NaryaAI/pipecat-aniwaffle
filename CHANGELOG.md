@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Run the browser example at 24 kHz and document the optional Japanese STT setting.
+- Preserve literal bracketed text, including times and place names.
+- Reject malformed PCM, unexpected formats, channels, sequence numbers and contexts.
+- Report truncated replies and release idle or interrupted WebSockets.
+- Check the integration with Pipecat 1.18.0 and 1.19.0 over local WebSockets.
+
 ## 0.1.0
 
 - First release: `AniwaffleTTSService`, streaming Waffle speech over WebSocket

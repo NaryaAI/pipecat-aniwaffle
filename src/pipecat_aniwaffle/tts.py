@@ -7,6 +7,7 @@ https://aniwaffle.com/docs/emotion-tags for the tags.
 
 import asyncio
 import base64
+import binascii
 import json
 import re
 from collections.abc import AsyncGenerator
@@ -20,7 +21,14 @@ from pipecat.expressive.expression import (
     ExpressionSound,
     ExpressionTerm,
 )
-from pipecat.frames.frames import ErrorFrame, Frame, TTSAudioRawFrame, TTSStoppedFrame
+from pipecat.frames.frames import (
+    ErrorFrame,
+    Frame,
+    InterruptionFrame,
+    TTSAudioRawFrame,
+    TTSStoppedFrame,
+)
+from pipecat.processors.frame_processor import FrameDirection
 from pipecat.services.settings import TTSSettings
 from pipecat.services.tts_service import TextAggregationMode, WebsocketTTSService
 from pipecat.utils.errors import ErrorCategory
@@ -43,6 +51,9 @@ EMOTION_TAGS = ("happy", "sad", "angry", "afraid", "disgusted", "surprised", "em
 DELIVERY_TAGS = ("whispering", "shouting")
 POSITION_TAGS = ("center", "left:near", "left:far", "right:near", "right:far")
 SOUND_TAGS = ("sighing", "gasping", "sniffing", "laughing", "groaning", "crying", "coughing")
+
+# Known non-Waffle directions and restricted cues are not spoken or enabled.
+_UNSUPPORTED_CUES = {"smiles", "face:joy", "笑", "aroused", "panting", "licking", "moaning"}
 
 # Paired tags nest in this order, from outside to inside.
 _SPAN_RANK = {
@@ -98,8 +109,8 @@ def prepare_text(text: str, *, stereo: bool = False) -> str:
       when ``stereo`` is set, are kept when they are balanced and nested
       position, emotion, delivery. Otherwise all paired tags in the segment are
       removed and its words are kept.
-    - Sound tags (``[laughing]``) and bracket cues (``[happy]``) are kept. Cues
-      are removed from a segment that also has paired tags.
+    - Only sound tags use brackets. Drop malformed control cues, but preserve
+      ordinary bracketed text by escaping its opening bracket.
     - Markdown emphasis, code and heading markers (``**``, ``*``, ``__``,
       backticks, a leading ``#``) are removed, since they change the speech.
     - Backslash escapes such as ``\[`` are kept. A ``[`` or ``<`` that doesn't
@@ -114,7 +125,6 @@ def prepare_text(text: str, *, stereo: bool = False) -> str:
     """
     parts: list[str] = []
     spans: list[tuple[int, str, bool]] = []  # (index in parts, name, closing)
-    cues: list[int] = []
     last = 0
     for match in _MARKUP.finditer(text):
         parts.append(text[last : match.start()])
@@ -132,17 +142,16 @@ def prepare_text(text: str, *, stereo: bool = False) -> str:
                 parts.append("")
         elif match["cue"] is not None:
             name = match["cue"].strip().lower()
-            if name in _SPAN_RANK and (stereo or name not in POSITION_TAGS):
-                cues.append(len(parts))
+            if name in SOUND_TAGS:
                 parts.append(f"[{name}]")
-            else:
-                parts.append(f"[{name}]" if name in SOUND_TAGS else "")
+            elif name not in _SPAN_RANK and name not in _UNSUPPORTED_CUES:
+                # Waffle rejects unescaped bracketed text, including times and key names.
+                literal = match["cue"].replace("\\", "\\\\").replace("<", "\\<")
+                parts.append(f"\\[{literal}]")
         else:
             parts.append("")
     parts.append(text[last:])
 
-    for index in cues if spans else []:
-        parts[index] = ""
     if not _spans_valid([(name, closing) for _, name, closing in spans]):
         for index, _, _ in spans:
             parts[index] = ""
@@ -264,10 +273,15 @@ class AniwaffleExpressionAdapter(BaseExpressionAdapter):
         """Wrap the words in their emotion and delivery tags."""
         emotion = next((name for name in reversed(delivery) if name in EMOTION_TAGS), None)
         manner = next((name for name in reversed(delivery) if name in DELIVERY_TAGS), None)
+        # Keep the separator before a following sound outside the delivery span.
+        words = text.rstrip()
+        if not words:
+            return text
+        separator = text[len(words) :]
         for name in (manner, emotion):
             if name:
-                text = f"<{name}>{text}</{name}>"
-        return text
+                words = f"<{name}>{words}</{name}>"
+        return words + separator
 
     def format_sound(self, name: str) -> str:
         """Format a sound tag."""
@@ -302,6 +316,29 @@ class _Reply:
     ended: bool = False
     # The base class sent all of the context's text (flush_audio ran).
     stopped: bool = False
+    # The receive loop ended, even if the closing handshake is still in progress.
+    received_end: bool = False
+
+
+def _decode_pcm(event: dict, reply: _Reply, seq: int) -> bytes:
+    """Validate the wire format before Pipecat labels and plays the PCM."""
+    channels = 2 if reply.stereo else 1
+    if event.get("context_id") != reply.context_id:
+        raise ValueError("Unexpected Aniwaffle audio context")
+    if type(event.get("seq")) is not int or event["seq"] != seq:
+        raise ValueError("Unexpected Aniwaffle audio sequence")
+    if event.get("format") != f"pcm_{reply.sample_rate}":
+        raise ValueError("Unexpected Aniwaffle audio format")
+    count = event.get("channels", 1)
+    if type(count) is not int or count != channels:
+        raise ValueError("Unexpected Aniwaffle channel count")
+    try:
+        audio = base64.b64decode(event["audio"], validate=True)
+    except (KeyError, binascii.Error, ValueError, TypeError):
+        raise ValueError("Invalid Aniwaffle audio encoding") from None
+    if not audio or len(audio) % (2 * channels):
+        raise ValueError("Invalid Aniwaffle PCM length")
+    return audio
 
 
 class AniwaffleTTSService(WebsocketTTSService):
@@ -361,6 +398,8 @@ class AniwaffleTTSService(WebsocketTTSService):
         if kwargs.get("text_aggregation_mode") == TextAggregationMode.TOKEN:
             logger.warning("AniwaffleTTSService aggregates text into sentences; ignoring TOKEN")
         kwargs["text_aggregation_mode"] = TextAggregationMode.SENTENCE
+        # Publish a stop frame even on an idle timeout. An explicit stop takes precedence.
+        kwargs.setdefault("push_stop_frames", True)
         kwargs.setdefault("stop_frame_timeout_s", _STOP_FRAME_TIMEOUT_SECONDS)
 
         default_settings = AniwaffleTTSSettings(
@@ -374,9 +413,9 @@ class AniwaffleTTSService(WebsocketTTSService):
         self._api_key = api_key
         self._url = re.sub(r"^http", "ws", base_url.rstrip("/")) + "/v1/tts/stream"
         self._replies: dict[str, _Reply] = {}
-        # Keep each paired tag's text in one sentence, whatever punctuation it holds.
+        # Keep tagged speech and literal bracketed phrases in one segment.
         self._text_aggregator = SkipTagsAggregator(
-            [(f"<{name}>", f"</{name}>") for name in _SPAN_RANK],
+            [(f"<{name}>", f"</{name}>") for name in _SPAN_RANK] + [("[", "]")],
             aggregation_type=TextAggregationMode.SENTENCE,
             language=self._text_aggregator.language,
         )
@@ -403,7 +442,7 @@ class AniwaffleTTSService(WebsocketTTSService):
         """
         reply = self._replies.get(context_id)
         if reply and reply.ended:
-            logger.debug(f"{self}: reply {context_id} has failed, not speaking [{text}]")
+            logger.debug(f"{self}: skipping text for a failed reply")
             return
         stereo = reply.stereo if reply and reply.task else is_stereo_model(self._settings.model)
         text = prepare_text(text, stereo=stereo)
@@ -441,12 +480,33 @@ class AniwaffleTTSService(WebsocketTTSService):
                 await self._abort(reply)
             await self._close_audio_context(context_id)
             return
+        # The wait for the tail starts here, not at the previous sentence's last audio.
+        self._refresh_audio_context(context_id)
         reply.stopped = True
         reply.ended = True
         try:
             await reply.websocket.send(json.dumps({"event": "stop"}))
         except ConnectionClosed:
             pass  # reported by the receive task
+
+    async def on_audio_context_completed(self, context_id: str):
+        """Abort an idle reply whose receive loop outlived Pipecat's playback timeout."""
+        reply = self._replies.get(context_id)
+        if reply and reply.stopped and not reply.received_end:
+            await self._abort(reply)
+            await self.push_error(
+                error_msg=f"{self}: timed out waiting for finish after stop",
+                category=ErrorCategory.CONNECTIVITY,
+            )
+        await super().on_audio_context_completed(context_id)
+
+    async def _handle_interruption(self, frame: InterruptionFrame, direction: FrameDirection):
+        # Before the first sentence there is a connection but no audio context,
+        # so Pipecat won't call on_audio_context_interrupted for it.
+        reply = self._replies.get(self._turn_context_id)
+        await super()._handle_interruption(frame, direction)
+        if reply and not reply.task and self._turn_context_id != reply.context_id:
+            await self._abort(reply)
 
     async def on_audio_context_interrupted(self, context_id: str):
         """Drop the interrupted reply's connection, which ends its generation."""
@@ -462,11 +522,6 @@ class AniwaffleTTSService(WebsocketTTSService):
         The connection handshake is most of the wait for a reply's first audio.
         """
         await super().on_turn_context_created(context_id)
-        # A connection still waiting for text belongs to a reply that was
-        # interrupted before its first sentence.
-        for reply in list(self._replies.values()):
-            if not reply.task:
-                await self._abort(reply)
         self._open_reply(context_id)
 
     async def on_turn_context_completed(self):
@@ -526,31 +581,38 @@ class AniwaffleTTSService(WebsocketTTSService):
 
     async def _receive_reply(self, reply: _Reply):
         """Queue one reply's audio, then close its connection (and audio context, if stopped)."""
+        seq = 0
         try:
             async for message in reply.websocket:
                 event = json.loads(message)
                 kind = event.get("event")
                 if kind == "audio":
+                    seq += 1
+                    audio = _decode_pcm(event, reply, seq)
                     await self.append_to_audio_context(
                         reply.context_id,
                         TTSAudioRawFrame(
-                            audio=base64.b64decode(event["audio"]),
+                            audio=audio,
                             sample_rate=reply.sample_rate,
-                            num_channels=event.get("channels", 1),
+                            num_channels=2 if reply.stereo else 1,
                             context_id=reply.context_id,
                         ),
                     )
                 elif kind == "error":
                     code = event.get("code")
+                    if not isinstance(code, str) or code not in _ERROR_CATEGORIES:
+                        code = "unknown_error"
                     await self.push_error(
-                        error_msg=(
-                            f"{self} error {code}: {event.get('detail')} "
-                            f"(request {event.get('request_id')})"
-                        ),
+                        error_msg=f"{self} error {code}",
                         category=_ERROR_CATEGORIES.get(code, ErrorCategory.UNKNOWN),
                     )
                     break
                 elif kind == "finish":
+                    if not reply.stopped:
+                        await self.push_error(
+                            error_msg=f"{self}: received finish before stop",
+                            category=ErrorCategory.SERVER,
+                        )
                     break
             else:
                 await self.push_error(
@@ -566,6 +628,7 @@ class AniwaffleTTSService(WebsocketTTSService):
         except Exception as e:
             await self.push_error(error_msg=f"{self} error: {e}", exception=e)
 
+        reply.received_end = True
         reply.ended = True
         # A reply that failed before its end keeps its audio context until
         # flush_audio closes it, so the rest of the turn doesn't open another.

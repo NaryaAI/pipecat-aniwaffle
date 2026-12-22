@@ -18,6 +18,7 @@ from pipecat.frames.frames import (
     TTSUpdateSettingsFrame,
 )
 from pipecat.pipeline.worker import PipelineParams
+from pipecat.tests import utils as test_utils
 from pipecat.tests.utils import SleepFrame, run_test
 from pipecat.utils.errors import ErrorCategory
 from websockets.asyncio.server import serve
@@ -28,6 +29,13 @@ from pipecat_aniwaffle import AniwaffleExpressionAdapter, AniwaffleTTSService, p
 CHUNK = b"\x01\x00" * 480
 
 
+def _wait_until(condition, timeout: float = 1):
+    # Pipecat 1.18 only supports SleepFrame in its test frame driver.
+    if hasattr(test_utils, "WaitUntilFrame"):
+        return test_utils.WaitUntilFrame(condition, timeout=timeout)
+    return SleepFrame(timeout)
+
+
 class _FakeAniwaffle:
     """Answers each flush with one audio chunk per channel layout, then finishes on stop.
 
@@ -36,10 +44,12 @@ class _FakeAniwaffle:
     """
 
     def __init__(self, fail_on_text: int | None = None, audio_delay: float = 0.0):
+        self.finish_on: str | None = "stop"
         self.fail_on_text = fail_on_text
         self.audio_delay = audio_delay
         self.requests: list[dict] = []  # per connection: start request, texts, closed flag
         self.closed = asyncio.Event()
+        self.audio_overrides: dict = {}
 
     async def handler(self, ws):
         now = asyncio.get_running_loop().time
@@ -89,8 +99,10 @@ class _FakeAniwaffle:
                     }
                     if stereo:
                         audio["channels"] = 2
+                    if request is self.requests[0]:
+                        audio.update(self.audio_overrides)
                     await ws.send(json.dumps(audio))
-                    if event["event"] == "stop":
+                    if event["event"] == self.finish_on:
                         await ws.send(json.dumps({"event": "finish", "reason": "stop"}))
                         return
         except ConnectionClosed:
@@ -135,9 +147,16 @@ def _of(frames, kind):
         ("<happy><sad>Hi</sad></happy>", "Hi"),  # two emotions
         ("<happy>Hi", "Hi"),  # unclosed
         ("[happy] Hi. <sad>Oh.</sad>", " Hi. <sad>Oh.</sad>"),  # cues and spans don't mix
-        ("[happy] Hi. [sad] Oh.", "[happy] Hi. [sad] Oh."),
+        ("[happy] Hi. [sad] Oh.", " Hi. Oh."),
         ("<b>Bold</b> and [smiles] done", "Bold and done"),
-        ("Press [Enter] now", "Press now"),
+        ("Press [Enter] now", r"Press \[Enter] now"),
+        ("Meet at [5 p.m.].", r"Meet at \[5 p.m.]."),
+        ("次は[東京駅]です。", r"次は\[東京駅]です。"),
+        ("Read [Note: A-17] [applause]", r"Read \[Note: A-17] \[applause]"),
+        ("[whispering]Speak. [left:near]Here.", "Speak. Here."),
+        ("[happy][laughing]Hi!", "[laughing]Hi!"),
+        ("[face:joy][笑][smiles][aroused][panting][licking][moaning]Hi!", "Hi!"),
+        (r"See [x<y\z].", r"See \[x\<y\\z]."),
         ("a<b and <3", "a\\<b and \\<3"),
         ("\\[Enter\\] and C:\\Users", "\\[Enter\\] and C:\\Users"),
         ("trailing \\", "trailing \\\\"),
@@ -164,6 +183,7 @@ def test_expression_adapter_wraps_words():
     )
     assert adapter.format_text("Hi.", [], ["happy"]) == "Hi."
     assert adapter.format_sound("laughing") == "[laughing]"
+    assert adapter.format_text("Hi. ", ["happy"], None) == "<happy>Hi.</happy> "
     capabilities = adapter.capabilities()
     assert capabilities.delivery_name("excited") == "happy"
     assert capabilities.delivery_name("whispering") == "whispering"
@@ -172,6 +192,25 @@ def test_expression_adapter_wraps_words():
 def test_requires_api_key():
     with pytest.raises(ValueError):
         AniwaffleTTSService(api_key="")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("[happy]次は[東京駅]です。", r"次は\[東京駅]です。"),
+        ("Meet at [5 p.m.].", r"Meet at \[5 p.m.]."),
+        ("Meet at [5 p.m. tomorrow].", r"Meet at \[5 p.m. tomorrow]."),
+        ("次は[東京駅。北口！]です。", r"次は\[東京駅。北口！]です。"),
+        ("[laughing]Press [Enter].", r"[laughing]Press \[Enter]."),
+    ],
+)
+async def test_bracketed_text_sent_over_websocket(text, expected):
+    fake = _FakeAniwaffle()
+    down, up = await _run(fake, _reply(*text))
+    assert [r["texts"] for r in fake.requests] == [[expected]]
+    assert _of(down, TTSAudioRawFrame)
+    assert not _of(up, ErrorFrame)
 
 
 @pytest.mark.asyncio
@@ -254,6 +293,33 @@ async def test_stereo_model_gives_two_channel_frames():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "bad_audio",
+    [
+        {"context_id": "a different turn"},
+        {"seq": 2},
+        {"seq": True},
+        {"format": "pcm_8000"},
+        {"channels": 2},
+        {"channels": False},
+        {"audio": "%%%"},
+        {"audio": ""},
+        {"audio": "AQ=="},
+        {"audio": None},
+    ],
+)
+async def test_bad_audio_is_rejected_and_next_reply_plays(bad_audio):
+    fake = _FakeAniwaffle()
+    fake.audio_overrides = bad_audio
+    down, up = await _run(fake, [*_reply("First."), *_reply("Try again.")])
+    assert len(fake.requests) == 2
+    assert _of(up, ErrorFrame)
+    audio = _of(down, TTSAudioRawFrame)
+    assert [frame.audio for frame in audio] == [CHUNK, CHUNK]
+    assert {frame.context_id for frame in audio} == {fake.requests[1]["start"]["context_id"]}
+
+
+@pytest.mark.asyncio
 async def test_error_reports_category_and_drops_rest_of_reply():
     fake = _FakeAniwaffle(fail_on_text=1)
     frames = [
@@ -331,3 +397,54 @@ async def test_settings_update_applies_to_the_next_reply():
         ("builtin_voice_051", "waffle:0.1-preview"),
         ("voice_2", "waffle:0.1-flash-preview"),
     ]
+
+
+@pytest.mark.asyncio
+async def test_interruption_before_first_sentence_closes_idle_connection():
+    fake = _FakeAniwaffle()
+    frames = [
+        LLMFullResponseStartFrame(),
+        _wait_until(lambda: fake.requests),
+        InterruptionFrame(),
+        # The next reply or pipeline teardown must not be needed to close the socket.
+        _wait_until(fake.closed.is_set, timeout=1),
+        *_reply("Next reply."),
+    ]
+    down, up = await _run(fake, frames)
+    assert fake.requests[0]["events"] == []
+    assert fake.requests[1]["texts"] == ["Next reply."]
+    assert len(_of(down, TTSStoppedFrame)) == 1
+    assert not _of(up, ErrorFrame)
+
+
+@pytest.mark.asyncio
+async def test_stop_without_finish_reports_truncation_and_closes_connection():
+    fake = _FakeAniwaffle()
+    fake.finish_on = None
+    frames = [*_reply("Hello."), _wait_until(fake.closed.is_set, timeout=2)]
+    down, up = await _run(fake, frames, stop_frame_timeout_s=0.2)
+    assert fake.requests[0]["events"] == ["start", "text", "flush", "stop"]
+    assert _of(down, TTSAudioRawFrame)
+    assert len(_of(down, TTSStoppedFrame)) == 1
+    (error,) = _of(up, ErrorFrame)
+    assert error.category == ErrorCategory.CONNECTIVITY
+    assert "timed out" in error.error
+
+
+@pytest.mark.asyncio
+async def test_finish_before_stop_reports_truncation():
+    fake = _FakeAniwaffle()
+    fake.finish_on = "flush"
+    frames = [
+        LLMFullResponseStartFrame(),
+        LLMTextFrame("First. And"),
+        _wait_until(fake.closed.is_set),
+        LLMTextFrame(" another."),
+        LLMFullResponseEndFrame(),
+    ]
+    down, up = await _run(fake, frames)
+    assert [r["events"] for r in fake.requests] == [["start", "text", "flush"]]
+    assert len(_of(down, TTSStoppedFrame)) == 1
+    (error,) = _of(up, ErrorFrame)
+    assert error.category == ErrorCategory.SERVER
+    assert "finish before stop" in error.error
