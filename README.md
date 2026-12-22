@@ -10,7 +10,10 @@ voices that you direct with inline tags such as `<happy>…</happy>`,
 voice in the stereo field. See the [Aniwaffle documentation](https://aniwaffle.com/docs)
 for voices, models and tags.
 
-[Interruption demo](docs/interruption-demo.mp4) (40 s): the
+https://github.com/user-attachments/assets/cef7defe-5a9d-4392-a22d-7ea77fd0ff53
+
+Turn the sound on: the player starts muted. The
+[40-second demo](docs/interruption-demo.mp4) shows the
 [example](#run-the-example) below, set to Japanese, in Pipecat's Playground over
 SmallWebRTC with live Deepgram, OpenAI and Aniwaffle. A prerecorded caller on a
 virtual microphone interrupts the bot. Each reply starts 2.1 to 2.3 s after the
