@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- License the package under BSD-2-Clause.
 - Run the browser example at 24 kHz and document the optional Japanese STT setting.
 - Preserve literal bracketed text, including times and place names.
 - Reject malformed PCM, unexpected formats, channels, sequence numbers and contexts.

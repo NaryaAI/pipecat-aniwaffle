@@ -7,6 +7,8 @@ name = "pipecat-aniwaffle"
 version = "0.1.0"
 description = "Aniwaffle text-to-speech service for Pipecat"
 readme = "README.md"
+license = "BSD-2-Clause"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "Aniwaffle" }]
 keywords = ["pipecat", "aniwaffle", "waffle", "tts", "speech", "anime"]
@@ -46,7 +48,7 @@ dev = [
 packages = ["src/pipecat_aniwaffle"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "examples", ".env.example", "README.md", "CHANGELOG.md", "pyproject.toml"]
+include = ["src", "tests", "examples", ".env.example", "LICENSE", "README.md", "CHANGELOG.md", "pyproject.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

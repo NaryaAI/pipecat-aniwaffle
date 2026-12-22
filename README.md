@@ -202,3 +202,7 @@ uv build
 
 Tests use a local fake of the streaming API and do not need an API key. Report
 issues on the [integration repository](https://github.com/NaryaAI/pipecat-aniwaffle/issues).
+
+## License
+
+Released under the [BSD 2-Clause License](LICENSE).
