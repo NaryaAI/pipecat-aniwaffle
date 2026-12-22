@@ -14,11 +14,16 @@ for voices, models and tags.
 
 Requires Python 3.11 or later and Pipecat 1.18 or later (below 2.0).
 Tested with Pipecat 1.18.0 and 1.19.0 using a local WebSocket server.
-From the root of this source checkout, install into your application's virtual
-environment. This does not require a published package.
+The package is not on PyPI. Install it from the public repository with uv:
 
 ```bash
-python -m pip install .
+uv add "pipecat-aniwaffle @ git+https://github.com/NaryaAI/pipecat-aniwaffle"
+```
+
+Or with pip, in your application's virtual environment:
+
+```bash
+python -m pip install "pipecat-aniwaffle @ git+https://github.com/NaryaAI/pipecat-aniwaffle"
 ```
 
 ## Usage
