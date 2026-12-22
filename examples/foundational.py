@@ -33,7 +33,8 @@ SYSTEM_INSTRUCTION = (
     "<happy>So good to see you!</happy>. For a quieter or louder voice, put "
     "<whispering> or <shouting> inside the emotion tag. Add a sound where it "
     "happens naturally: [laughing], [sighing], [gasping] or [sniffing]. "
-    "Use tags sparingly."
+    "Use tags sparingly, on one sentence at a time, and close each tag before the "
+    "next sentence starts."
 )
 
 

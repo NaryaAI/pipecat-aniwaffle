@@ -5,6 +5,8 @@
 - License the package under BSD-2-Clause.
 - Install from the public GitHub repository with uv or pip, without a source checkout.
 - Run the browser example at 24 kHz and document the optional Japanese STT setting.
+- Ask the example's LLM to tag one sentence at a time. It often tagged whole replies
+  and left tags open, so the emotion was dropped and speech could start later.
 - Preserve literal bracketed text, including times and place names.
 - Reject malformed PCM, unexpected formats, channels, sequence numbers and contexts.
 - Report truncated replies and release idle or interrupted WebSockets.
