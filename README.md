@@ -10,6 +10,11 @@ voices that you direct with inline tags such as `<happy>…</happy>`,
 voice in the stereo field. See the [Aniwaffle documentation](https://aniwaffle.com/docs)
 for voices, models and tags.
 
+[Interruption demo](docs/interruption-demo.mp4) (42 s): in Pipecat's Playground
+over SmallWebRTC, a prerecorded Japanese caller on a virtual microphone
+interrupts the bot, and the reply is live Aniwaffle speech; speech recognition
+and the LLM ran locally on CPU, so the waits are longer than usual.
+
 ## Installation
 
 Requires Python 3.11 or later and Pipecat 1.18 or later (below 2.0).
