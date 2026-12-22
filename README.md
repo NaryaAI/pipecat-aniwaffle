@@ -215,4 +215,5 @@ issues on the [integration repository](https://github.com/NaryaAI/pipecat-aniwaf
 
 ## License
 
-Released under the [BSD 2-Clause License](LICENSE).
+Released under the [BSD 2-Clause License](LICENSE). The license covers
+the code. The demo recording is for viewing only.

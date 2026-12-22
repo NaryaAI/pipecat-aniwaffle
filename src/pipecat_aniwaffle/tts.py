@@ -92,8 +92,8 @@ _ERROR_CATEGORIES = {
 
 def is_stereo_model(model: str | None) -> bool:
     """Whether a model ID names a two-channel Waffle model."""
-    # ponytail: matches today's ID (waffle:0.1-stereo-preview); read channels from
-    # GET /v1/models if IDs stop saying so.
+    # Today's ID is waffle:0.1-stereo-preview. Read channels from GET /v1/models
+    # if IDs stop saying so.
     return "stereo" in (model or "")
 
 
