@@ -155,7 +155,14 @@ def _of(frames, kind):
         ("Read [Note: A-17] [applause]", r"Read \[Note: A-17] \[applause]"),
         ("[whispering]Speak. [left:near]Here.", "Speak. Here."),
         ("[happy][laughing]Hi!", "[laughing]Hi!"),
-        ("[face:joy][笑][smiles][aroused][panting][licking][moaning]Hi!", "Hi!"),
+        ("[face:joy][笑][smiles][moaning]Hi!", "Hi!"),
+        # Tags that need a workspace setting are sent; Aniwaffle decides.
+        (
+            "<aroused><whispering>Hi</whispering></aroused> [Panting][licking]",
+            "<aroused><whispering>Hi</whispering></aroused> [panting][licking]",
+        ),
+        ("<aroused><happy>Hi</happy></aroused>", "Hi"),  # two emotions
+        ("[aroused]Hi!", "Hi!"),  # a paired tag in brackets
         (r"See [x<y\z].", r"See \[x\<y\\z]."),
         ("a<b and <3", "a\\<b and \\<3"),
         ("\\[Enter\\] and C:\\Users", "\\[Enter\\] and C:\\Users"),
@@ -187,6 +194,8 @@ def test_expression_adapter_wraps_words():
     capabilities = adapter.capabilities()
     assert capabilities.delivery_name("excited") == "happy"
     assert capabilities.delivery_name("whispering") == "whispering"
+    offered = {term.name for term in (*capabilities.sounds, *capabilities.delivery)}
+    assert offered.isdisjoint({"aroused", "panting", "licking"})
 
 
 def test_requires_api_key():

@@ -52,13 +52,18 @@ DELIVERY_TAGS = ("whispering", "shouting")
 POSITION_TAGS = ("center", "left:near", "left:far", "right:near", "right:far")
 SOUND_TAGS = ("sighing", "gasping", "sniffing", "laughing", "groaning", "crying", "coughing")
 
-# Known non-Waffle directions and restricted cues are not spoken or enabled.
-_UNSUPPORTED_CUES = {"smiles", "face:joy", "笑", "aroused", "panting", "licking", "moaning"}
+# Tags that need a workspace setting. They are sent like any other tag and Aniwaffle decides
+# whether the key may use them; the expression adapter doesn't offer them to the LLM.
+_GATED_EMOTION_TAGS = ("aroused",)
+_GATED_SOUND_TAGS = ("panting", "licking")
+
+# Known non-Waffle directions, which are not spoken.
+_UNSUPPORTED_CUES = {"smiles", "face:joy", "笑", "moaning"}
 
 # Paired tags nest in this order, from outside to inside.
 _SPAN_RANK = {
     **dict.fromkeys(POSITION_TAGS, 0),
-    **dict.fromkeys(EMOTION_TAGS, 1),
+    **dict.fromkeys((*EMOTION_TAGS, *_GATED_EMOTION_TAGS), 1),
     **dict.fromkeys(DELIVERY_TAGS, 2),
 }
 
@@ -142,7 +147,7 @@ def prepare_text(text: str, *, stereo: bool = False) -> str:
                 parts.append("")
         elif match["cue"] is not None:
             name = match["cue"].strip().lower()
-            if name in SOUND_TAGS:
+            if name in SOUND_TAGS or name in _GATED_SOUND_TAGS:
                 parts.append(f"[{name}]")
             elif name not in _SPAN_RANK and name not in _UNSUPPORTED_CUES:
                 # Waffle rejects unescaped bracketed text, including times and key names.
