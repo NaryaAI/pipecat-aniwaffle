@@ -110,8 +110,7 @@ sentence once it has all of it.
 
 The adapter requests 16-bit PCM at 24000, 44100 or 48000 Hz. For other
 pipeline rates it requests 48000 Hz, then Pipecat resamples mono audio.
-Set `audio_out_sample_rate=24000` on Free and Starter. Check your
-[plan's output rates](https://aniwaffle.com/pricing) before using a higher rate.
+Every plan supports all three rates.
 
 ### Stereo
 
