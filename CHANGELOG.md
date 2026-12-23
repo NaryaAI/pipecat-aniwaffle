@@ -8,6 +8,8 @@
 - Ask the example's LLM to tag one sentence at a time. It often tagged whole replies
   and left tags open, so the emotion was dropped and speech could start later.
 - Preserve literal bracketed text, including times and place names.
+- Send every Waffle tag to Aniwaffle, including the ones that need a workspace setting.
+  The API decides whether a key may use them; the service no longer removes them.
 - Reject malformed PCM, unexpected formats, channels, sequence numbers and contexts.
 - Report truncated replies and release idle or interrupted WebSockets.
 - Check the integration with Pipecat 1.18.0 and 1.19.0 over local WebSockets.
