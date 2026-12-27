@@ -1,13 +1,13 @@
 # Aniwaffle for Pipecat
 
-[Aniwaffle](https://aniwaffle.com) text-to-speech for [Pipecat](https://pipecat.ai),
+[Aniwaffle](https://aniwaffle.com?utm_source=github&utm_medium=referral&utm_campaign=integration-pipecat-en) text-to-speech for [Pipecat](https://pipecat.ai),
 maintained by the Aniwaffle team.
 
 This community integration provides `AniwaffleTTSService`, which streams speech
 from Aniwaffle's Waffle models over WebSocket. Waffle voices are expressive anime
 voices that you direct with inline tags such as `<happy>…</happy>`,
 `<whispering>…</whispering>` and `[laughing]`. Waffle Stereo also places the
-voice in the stereo field. See the [Aniwaffle documentation](https://aniwaffle.com/docs)
+voice in the stereo field. See the [Aniwaffle documentation](https://aniwaffle.com/docs?utm_source=github&utm_medium=referral&utm_campaign=integration-pipecat-en)
 for voices, models and tags.
 
 https://github.com/user-attachments/assets/cef7defe-5a9d-4392-a22d-7ea77fd0ff53
@@ -37,7 +37,7 @@ python -m pip install "pipecat-aniwaffle @ git+https://github.com/NaryaAI/pipeca
 
 ## Usage
 
-Create an API key under [API keys](https://aniwaffle.com/app/keys) in Aniwaffle
+Create an API key under [API keys](https://aniwaffle.com/app/keys?utm_source=github&utm_medium=referral&utm_campaign=integration-pipecat-en) in Aniwaffle
 Studio and set `ANIWAFFLE_API_KEY` in your environment.
 
 ```python
@@ -91,8 +91,8 @@ Pass voice and model overrides with `settings=AniwaffleTTSService.Settings(...)`
 | `waffle:0.1-flash-preview` | 1 | Waffle Mono Flash, the fastest to start speaking. |
 | `waffle:0.1-stereo-preview` | 2 | Waffle Stereo, with position tags. |
 
-Before commercial use, check both your [workspace plan](https://aniwaffle.com/pricing)
-and the [voice's commercial-use terms](https://aniwaffle.com/docs/api-voices).
+Before commercial use, check both your [workspace plan](https://aniwaffle.com/pricing?utm_source=github&utm_medium=referral&utm_campaign=integration-pipecat-en)
+and the [voice's commercial-use terms](https://aniwaffle.com/docs/api-voices?utm_source=github&utm_medium=referral&utm_campaign=integration-pipecat-en).
 The Free plan is for personal use.
 
 Voice and model changes can be sent during a session with
@@ -121,7 +121,7 @@ transport's `audio_out_channels=2`, and use a transport that plays stereo.
 ### Text limits
 
 All sentences and tags in one reply count toward the workspace's
-[per-request text limit](https://aniwaffle.com/docs/api-reference#limits).
+[per-request text limit](https://aniwaffle.com/docs/api-reference?utm_source=github&utm_medium=referral&utm_campaign=integration-pipecat-en#limits).
 Keep each reply within that limit.
 
 ## Tags
@@ -141,7 +141,7 @@ your system prompt:
 | Position | `<tag>…</tag>` | `center`, `left:near`, `left:far`, `right:near`, `right:far` (Waffle Stereo only) |
 
 Nest paired tags from outside to inside as position, emotion, delivery. See
-[Emotion and sound tags](https://aniwaffle.com/docs/emotion-tags) for the full syntax.
+[Emotion and sound tags](https://aniwaffle.com/docs/emotion-tags?utm_source=github&utm_medium=referral&utm_campaign=integration-pipecat-en) for the full syntax.
 
 Pipecat never splits a sentence inside a paired tag, so a tag can span several
 sentences. Aniwaffle rejects text with an unknown tag, an unclosed tag or tags
