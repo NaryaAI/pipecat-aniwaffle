@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Identify the Pipecat integration and its version on official Aniwaffle connections.
+
 - License the package under BSD-2-Clause.
 - Install from the public GitHub repository with uv or pip, without a source checkout.
 - Run the browser example at 24 kHz and document the optional Japanese STT setting.

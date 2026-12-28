@@ -124,6 +124,19 @@ All sentences and tags in one reply count toward the workspace's
 [per-request text limit](https://aniwaffle.com/docs/api-reference?utm_source=github&utm_medium=referral&utm_campaign=integration-pipecat-en#limits).
 Keep each reply within that limit.
 
+## What Aniwaffle receives
+
+The official streaming endpoints at `aniwaffle.com` and `jp.aniwaffle.com` receive
+the integration name and version in the `X-Aniwaffle-Client` header (for example,
+`pipecat/0.1.1`) when the WebSocket opens. This can happen before the first
+sentence arrives, even if the reply is interrupted. Aniwaffle uses this header
+to measure use of the integration. It contains no user or workspace ID.
+The API key still identifies the workspace. The selected server receives the
+text, voice and model for synthesis. Custom endpoints omit the client header.
+
+Links to Aniwaffle include referral tags to measure signups. The integration
+sends no separate analytics request.
+
 ## Tags
 
 Write tags in the text the LLM generates, for example by describing them in
