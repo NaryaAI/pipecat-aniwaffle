@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pipecat-aniwaffle"
-version = "0.1.0"
+version = "0.1.1"
 description = "Aniwaffle text-to-speech service for Pipecat"
 readme = "README.md"
 license = "BSD-2-Clause"
@@ -31,7 +31,7 @@ dependencies = [
 examples = ["pipecat-ai[deepgram,openai,runner,webrtc]>=1.18.0,<2"]
 
 [project.urls]
-Homepage = "https://aniwaffle.com"
+Homepage = "https://aniwaffle.com?utm_source=pipecat&utm_medium=referral&utm_campaign=integration-pipecat-en"
 Documentation = "https://github.com/NaryaAI/pipecat-aniwaffle#readme"
 Repository = "https://github.com/NaryaAI/pipecat-aniwaffle"
 Issues = "https://github.com/NaryaAI/pipecat-aniwaffle/issues"

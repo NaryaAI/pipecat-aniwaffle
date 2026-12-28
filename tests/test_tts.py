@@ -457,3 +457,83 @@ async def test_finish_before_stop_reports_truncation():
     (error,) = _of(up, ErrorFrame)
     assert error.category == ErrorCategory.SERVER
     assert "finish before stop" in error.error
+
+
+def test_marker_uses_installed_version_and_omits_invalid_metadata(tmp_path, monkeypatch):
+    from pipecat_aniwaffle import tts
+
+    monkeypatch.setattr(tts, "__file__", str(tmp_path / "pipecat_aniwaffle" / "tts.py"))
+    monkeypatch.setattr(tts.metadata, "version", lambda name: "1.2.10")
+    assert tts._client_marker() == "pipecat/1.2.10"
+    monkeypatch.setattr(tts.metadata, "version", lambda name: "bad\nheader")
+    assert tts._client_marker() is None
+
+    def missing(name):
+        raise tts.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(tts.metadata, "version", missing)
+    assert tts._client_marker() is None
+
+
+def test_marker_matches_distribution_version():
+    import tomllib
+    from pathlib import Path
+
+    from pipecat_aniwaffle import tts
+
+    root = Path(__file__).resolve().parents[1]
+    version = tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"]
+    assert tts._CLIENT == f"pipecat/{version}"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("host", ["aniwaffle.com", "jp.aniwaffle.com"])
+async def test_first_party_header(monkeypatch, host):
+    from pipecat_aniwaffle import tts
+
+    fake = _FakeAniwaffle()
+    async with serve(fake.handler, "127.0.0.1", 0) as server:
+        local = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}/v1/tts/stream"
+        original = AniwaffleTTSService._websocket_connect
+
+        async def redirect_to_fixture(self, uri, **kwargs):
+            assert uri == f"wss://{host}/v1/tts/stream"
+            return await original(self, local, **kwargs)
+
+        monkeypatch.setattr(AniwaffleTTSService, "_websocket_connect", redirect_to_fixture)
+        service = AniwaffleTTSService(api_key="test-key", base_url=f"https://{host}/")
+        await run_test(service, frames_to_send=[TTSSpeakFrame("Hello.")])
+    assert fake.requests[0]["headers"]["x-aniwaffle-client"] == tts._CLIENT
+
+
+@pytest.mark.asyncio
+async def test_custom_endpoint_has_no_client_marker():
+    fake = _FakeAniwaffle()
+    await _run(fake, [TTSSpeakFrame("Hello.")])
+    assert "x-aniwaffle-client" not in fake.requests[0]["headers"]
+
+
+@pytest.mark.asyncio
+async def test_redirect_does_not_replay_client_header_or_credentials(monkeypatch):
+    from pipecat_aniwaffle import tts
+
+    fake = _FakeAniwaffle()
+    sent = []
+    async with serve(fake.handler, "127.0.0.1", 0) as destination:
+        port = destination.sockets[0].getsockname()[1]
+
+        async def redirect(connection, request):
+            sent.append(dict(request.headers))
+            response = connection.respond(302, "Redirect")
+            response.headers["Location"] = f"ws://127.0.0.1:{port}/v1/tts/stream"
+            return response
+
+        async with serve(fake.handler, "127.0.0.1", 0, process_request=redirect) as server:
+            url = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+            monkeypatch.setattr(tts, "_OFFICIAL_STREAMS", {url + "/v1/tts/stream"})
+            service = AniwaffleTTSService(api_key="test-key", base_url=url)
+            await run_test(service, frames_to_send=[TTSSpeakFrame("Hello.")])
+    assert sent[0]["x-aniwaffle-client"] == tts._CLIENT
+    assert sent[0]["authorization"] == "Bearer test-key"
+    assert "x-aniwaffle-client" not in fake.requests[0]["headers"]
+    assert "authorization" not in fake.requests[0]["headers"]

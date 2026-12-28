@@ -10,8 +10,11 @@ import base64
 import binascii
 import json
 import re
+import tomllib
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
+from importlib import metadata
+from pathlib import Path
 
 from loguru import logger
 from pipecat.adapters.tts.base_expression_adapter import BaseExpressionAdapter
@@ -36,6 +39,29 @@ from pipecat.utils.text.skip_tags_aggregator import SkipTagsAggregator
 from pipecat.utils.tracing.service_decorators import traced_tts
 from websockets.asyncio.client import ClientConnection
 from websockets.exceptions import ConnectionClosed
+
+
+def _client_marker() -> str | None:
+    """Use this distribution's version, including when running from a source checkout."""
+    package = Path(__file__).resolve().parent
+    try:
+        if package.parent.name == "src":
+            manifest = package.parent.parent / "pyproject.toml"
+            version = tomllib.loads(manifest.read_text(encoding="utf-8"))["project"]["version"]
+        else:
+            version = metadata.version("pipecat-aniwaffle")
+    except (metadata.PackageNotFoundError, KeyError, OSError, ValueError, TypeError):
+        return None
+    if isinstance(version, str) and re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,39}", version):
+        return f"pipecat/{version}"
+    return None
+
+
+_CLIENT = _client_marker()
+_OFFICIAL_STREAMS = {
+    "wss://aniwaffle.com/v1/tts/stream",
+    "wss://jp.aniwaffle.com/v1/tts/stream",
+}
 
 _DEFAULT_MODEL = "waffle:0.1-preview"  # Waffle Mono
 _DEFAULT_VOICE = "builtin_voice_051"  # Maki
@@ -548,9 +574,13 @@ class AniwaffleTTSService(WebsocketTTSService):
 
     async def _connect_reply(self, reply: _Reply):
         try:
+            headers = {"Authorization": f"Bearer {self._api_key}"}
+            if _CLIENT and self._url in _OFFICIAL_STREAMS:
+                headers["X-Aniwaffle-Client"] = _CLIENT
+            # A redirect must not replay the original handshake headers.
             reply.websocket = await self._websocket_connect(
                 self._url,
-                additional_headers={"Authorization": f"Bearer {self._api_key}"},
+                additional_headers=iter(headers.items()),
                 max_size=None,
             )
         except Exception as e:
