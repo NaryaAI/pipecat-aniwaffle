@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Take `waffle:1.0-asmr`, Waffle ASMR 1.0. The earlier ID `waffle:0.1-stereo-preview` keeps working.
 - Identify the Pipecat integration and its version on official Aniwaffle connections.
 
 - License the package under BSD-2-Clause.
@@ -25,6 +26,6 @@
 - Paired tags are kept in one sentence, and each sentence is cleaned before it
   is sent so that malformed or unknown markup doesn't silence it. Markdown
   emphasis, code and heading markers are removed.
-- Waffle Stereo produces two-channel frames.
+- Waffle Stereo (now Waffle ASMR) produces two-channel frames.
 - `AniwaffleExpressionAdapter` for Pipecat's expressive conversation (alpha).
 - Tested with Pipecat 1.18.0.

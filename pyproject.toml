@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pipecat-aniwaffle"
-version = "0.1.1"
+version = "0.1.2"
 description = "Aniwaffle text-to-speech service for Pipecat"
 readme = "README.md"
 license = "BSD-2-Clause"

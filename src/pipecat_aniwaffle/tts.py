@@ -123,9 +123,8 @@ _ERROR_CATEGORIES = {
 
 def is_stereo_model(model: str | None) -> bool:
     """Whether a model ID names a two-channel Waffle model."""
-    # Today's ID is waffle:0.1-stereo-preview. Read channels from GET /v1/models
-    # if IDs stop saying so.
-    return "stereo" in (model or "")
+    # waffle:1.0-asmr, and its earlier ID waffle:0.1-stereo-preview.
+    return any(name in (model or "") for name in ("asmr", "stereo"))
 
 
 def prepare_text(text: str, *, stereo: bool = False) -> str:
@@ -149,7 +148,7 @@ def prepare_text(text: str, *, stereo: bool = False) -> str:
 
     Args:
         text: The text of one segment.
-        stereo: Whether the segment is for Waffle Stereo, which takes position tags.
+        stereo: Whether the segment is for Waffle ASMR, which takes position tags.
 
     Returns:
         The text to send.
@@ -388,7 +387,7 @@ class AniwaffleTTSService(WebsocketTTSService):
 
     The audio is 16-bit PCM at the pipeline's output sample rate when it is
     24000, 44100 or 48000 Hz, and 48000 Hz resampled by Pipecat otherwise.
-    Waffle Stereo (``waffle:0.1-stereo-preview``) produces two-channel frames
+    Waffle ASMR (``waffle:1.0-asmr``) produces two-channel frames
     and needs one of those output rates and a transport with
     ``audio_out_channels=2``.
 
@@ -596,7 +595,7 @@ class AniwaffleTTSService(WebsocketTTSService):
         if reply.stereo and reply.sample_rate != self.sample_rate:
             # Pipecat's resamplers are mono, so stereo must arrive at the output rate.
             raise ValueError(
-                f"Waffle Stereo needs an output sample rate of 24000, 44100 or 48000 Hz, "
+                f"Waffle ASMR needs an output sample rate of 24000, 44100 or 48000 Hz, "
                 f"not {self.sample_rate}"
             )
         await reply.connecting

@@ -6,7 +6,7 @@ maintained by the Aniwaffle team.
 This community integration provides `AniwaffleTTSService`, which streams speech
 from Aniwaffle's Waffle models over WebSocket. Waffle voices are expressive anime
 voices that you direct with inline tags such as `<happy>…</happy>`,
-`<whispering>…</whispering>` and `[laughing]`. Waffle Stereo also places the
+`<whispering>…</whispering>` and `[laughing]`. Waffle ASMR also places the
 voice in the stereo field. See the [Aniwaffle documentation](https://aniwaffle.com/docs?utm_source=github&utm_medium=referral&utm_campaign=integration-pipecat-en)
 for voices, models and tags.
 
@@ -89,7 +89,7 @@ Pass voice and model overrides with `settings=AniwaffleTTSService.Settings(...)`
 | --- | --- | --- |
 | `waffle:0.1-preview` | 1 | Waffle Mono, the full single-channel model. |
 | `waffle:0.1-flash-preview` | 1 | Waffle Mono Flash, the fastest to start speaking. |
-| `waffle:0.1-stereo-preview` | 2 | Waffle Stereo, with position tags. |
+| `waffle:1.0-asmr` | 2 | Waffle ASMR, with position tags. |
 
 Before commercial use, check both your [workspace plan](https://aniwaffle.com/pricing?utm_source=github&utm_medium=referral&utm_campaign=integration-pipecat-en)
 and the [voice's commercial-use terms](https://aniwaffle.com/docs/api-voices?utm_source=github&utm_medium=referral&utm_campaign=integration-pipecat-en).
@@ -112,9 +112,9 @@ The adapter requests 16-bit PCM at 24000, 44100 or 48000 Hz. For other
 pipeline rates it requests 48000 Hz, then Pipecat resamples mono audio.
 Every plan supports all three rates.
 
-### Stereo
+### Waffle ASMR
 
-With `waffle:0.1-stereo-preview` the service produces two-channel frames.
+With `waffle:1.0-asmr` the service produces two-channel frames.
 Set the pipeline's `audio_out_sample_rate` to 24000, 44100 or 48000 and the
 transport's `audio_out_channels=2`, and use a transport that plays stereo.
 
@@ -151,7 +151,7 @@ your system prompt:
 | Emotion | `<tag>…</tag>` | `happy`, `sad`, `angry`, `afraid`, `disgusted`, `surprised`, `embarrassed` |
 | Delivery | `<tag>…</tag>` | `whispering`, `shouting` |
 | Human sound | `[tag]` | `sighing`, `gasping`, `sniffing`, `laughing`, `groaning`, `crying`, `coughing` |
-| Position | `<tag>…</tag>` | `center`, `left:near`, `left:far`, `right:near`, `right:far` (Waffle Stereo only) |
+| Position | `<tag>…</tag>` | `center`, `left:near`, `left:far`, `right:near`, `right:far` (Waffle ASMR only) |
 
 Nest paired tags from outside to inside as position, emotion, delivery. See
 [Emotion and sound tags](https://aniwaffle.com/docs/emotion-tags?utm_source=github&utm_medium=referral&utm_campaign=integration-pipecat-en) for the full syntax.

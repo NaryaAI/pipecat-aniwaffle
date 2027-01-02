@@ -88,7 +88,7 @@ class _FakeAniwaffle:
                             pass
                     seq += 1
                     start = request["start"]
-                    stereo = "stereo" in start.get("model", "")
+                    stereo = start.get("model") in ("waffle:1.0-asmr", "waffle:0.1-stereo-preview")
                     audio = {
                         "event": "audio",
                         "request_id": "rq_test",
@@ -286,13 +286,14 @@ async def test_unsupported_pipeline_rate_gets_48k_resampled():
 
 
 @pytest.mark.asyncio
-async def test_stereo_model_gives_two_channel_frames():
+@pytest.mark.parametrize("model", ["waffle:1.0-asmr", "waffle:0.1-stereo-preview"])
+async def test_stereo_model_gives_two_channel_frames(model):
     fake = _FakeAniwaffle()
     down, up = await _run(
         fake,
         [TTSSpeakFrame("<left:near>Over here.</left:near>")],
         pipeline_params=PipelineParams(audio_out_sample_rate=44100),
-        settings=AniwaffleTTSService.Settings(model="waffle:0.1-stereo-preview"),
+        settings=AniwaffleTTSService.Settings(model=model),
     )
     assert fake.requests[0]["start"]["output_format"] == "pcm_44100"
     assert fake.requests[0]["texts"] == ["<left:near>Over here.</left:near>"]
